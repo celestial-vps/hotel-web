@@ -82,6 +82,27 @@ describe('ServiceCatalogPage', () => {
     expect(useCartStore.getState().lines).toHaveLength(0);
   });
 
+  it('opsi SINGLE opsional bisa dikosongkan lagi dengan klik ulang', async () => {
+    const kopi = {
+      ...nasi,
+      name: 'Kopi',
+      basePrice: 20000,
+      variants: [{ name: 'Gula', type: 'SINGLE' as const, required: false, options: [{ label: 'Gula Aren', priceDelta: 3000 }] }],
+    };
+    vi.spyOn(catalogApi, 'list').mockResolvedValue([kopi]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /Kopi/ }));
+    const radio = screen.getByRole('radio', { name: /Gula Aren/ });
+    await user.click(radio);
+    expect(radio).toBeChecked();
+    expect(screen.getByRole('button', { name: /Tambah\s*Rp/ })).toHaveTextContent('23.000');
+    await user.click(radio);
+    expect(radio).not.toBeChecked();
+    expect(screen.getByRole('button', { name: /Tambah\s*Rp/ })).toHaveTextContent('20.000');
+  });
+
   it('menampilkan error server saat submit gagal dan keranjang tetap ada', async () => {
     vi.spyOn(catalogApi, 'list').mockResolvedValue([{ ...nasi, variants: [] }]);
     vi.spyOn(requestApi, 'create').mockRejectedValue(new Error('Sesi tamu sudah berakhir'));

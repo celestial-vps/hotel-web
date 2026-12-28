@@ -4,6 +4,7 @@ import { BedDouble, BookOpen, Building2, Circle, KanbanSquare, LogOut } from 'lu
 import { useAuthStore, useStaffAuth } from '../store/useAuthStore';
 import { useSocketStore } from '../store/useSocketStore';
 import { DEPARTMENT_LABEL } from '../lib/format';
+import { isAdmin } from '../lib/permissions';
 
 export function StaffPortalLayout() {
   const staff = useStaffAuth();
@@ -11,7 +12,7 @@ export function StaffPortalLayout() {
   const logout = useAuthStore((s) => s.logout);
   const { connect, disconnect, connected } = useSocketStore();
   const navigate = useNavigate();
-  const isAdmin = staff?.user.role === 'HOTEL_ADMIN' || staff?.user.role === 'SUPER_ADMIN';
+  const admin = staff ? isAdmin(staff.user) : false;
 
   useEffect(() => {
     if (!token) return;
@@ -48,7 +49,7 @@ export function StaffPortalLayout() {
           <NavLink to="/staff/rooms" className={linkClass}>
             <BedDouble className="h-4 w-4" /> Status Kamar
           </NavLink>
-          {isAdmin && (
+          {admin && (
             <NavLink to="/staff/catalog" className={linkClass}>
               <BookOpen className="h-4 w-4" /> Catalog Manager
             </NavLink>

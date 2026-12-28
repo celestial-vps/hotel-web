@@ -12,7 +12,7 @@ import { StaffLoginPage } from './features/staff/StaffLoginPage';
 import { LiveTicketBoardPage } from './features/staff/LiveTicketBoardPage';
 import { CatalogManagerPage } from './features/staff/CatalogManagerPage';
 import { RoomStatusPage } from './features/staff/RoomStatusPage';
-import { EmptyState } from './components/ui/EmptyState';
+import { buttonClasses, EmptyState } from './components/ui';
 
 export default function App() {
   return (
@@ -67,7 +67,7 @@ export default function App() {
               <EmptyState
                 icon={MapPinOff}
                 title="Halaman tidak ditemukan"
-                action={<Link to="/" className="btn-primary">Kembali</Link>}
+                action={<Link to="/" className={buttonClasses()}>Kembali</Link>}
               />
             </div>
           }

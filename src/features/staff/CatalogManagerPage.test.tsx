@@ -38,6 +38,34 @@ describe('CatalogManagerPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('harga & priceDelta bukan kelipatan 1000 tetap bisa disimpan', async () => {
+    vi.spyOn(catalogApi, 'list').mockResolvedValue([]);
+    const create = vi.spyOn(catalogApi, 'create').mockResolvedValue({ ...nasi, id: 'n2', name: 'Air Mineral', basePrice: 12500 });
+    const user = userEvent.setup();
+    render(<CatalogManagerPage />);
+
+    await user.click(await screen.findByRole('button', { name: /Tambah Item/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Tambah Item Katalog' });
+    await user.type(within(dialog).getByLabelText('Nama'), 'Air Mineral');
+    const price = within(dialog).getByLabelText('Harga Dasar (IDR)');
+    await user.clear(price);
+    await user.type(price, '12500');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Variant' }));
+    await user.type(within(dialog).getByLabelText('Nama variant 1'), 'Ukuran');
+    await user.type(within(dialog).getByLabelText('Label opsi'), 'Besar');
+    const delta = within(dialog).getByLabelText('Selisih harga');
+    await user.clear(delta);
+    await user.type(delta, '2500');
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan' }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        basePrice: 12500,
+        variants: [{ name: 'Ukuran', type: 'SINGLE', required: false, options: [{ label: 'Besar', priceDelta: 2500 }] }],
+      }),
+    );
+  });
+
   it('toggle ketersediaan mengirim PATCH isAvailable', async () => {
     vi.spyOn(catalogApi, 'list').mockResolvedValue([nasi]);
     const update = vi.spyOn(catalogApi, 'update').mockResolvedValue({ ...nasi, isAvailable: false });

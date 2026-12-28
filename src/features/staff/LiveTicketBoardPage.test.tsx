@@ -84,6 +84,26 @@ describe('LiveTicketBoardPage', () => {
     expect(screen.queryByText('Kamar 101')).not.toBeInTheDocument();
   });
 
+  it('STAFF tidak melihat tombol aksi & chat baca-saja untuk tiket departemen lain', async () => {
+    vi.spyOn(requestApi, 'list').mockResolvedValue([
+      makeTicket({ id: 'f', roomNumber: '101', department: 'FNB' }),
+      makeTicket({ id: 'h', roomNumber: '102', department: 'HOUSEKEEPING', category: 'HOUSEKEEPING' }),
+    ]);
+    await setup('STAFF');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Semua/ }));
+
+    const fnbCard = screen.getByText('Kamar 101').closest('article') as HTMLElement;
+    const hkCard = screen.getByText('Kamar 102').closest('article') as HTMLElement;
+    expect(within(fnbCard).getByRole('button', { name: /Proses/ })).toBeInTheDocument();
+    expect(within(hkCard).queryByRole('button', { name: /Proses/ })).not.toBeInTheDocument();
+    expect(within(hkCard).getByText(/Ditangani Housekeeping/)).toBeInTheDocument();
+
+    await user.click(within(hkCard).getByRole('button', { name: 'Chat kamar 102' }));
+    expect(screen.getByLabelText('Pesan')).toBeDisabled();
+    expect(screen.getByPlaceholderText('Hanya Housekeeping yang dapat membalas')).toBeInTheDocument();
+  });
+
   it('tombol Proses memanggil PATCH status dan memindahkan tiket', async () => {
     vi.spyOn(requestApi, 'list').mockResolvedValue([makeTicket({ id: 'p' })]);
     const update = vi.spyOn(requestApi, 'updateStatus').mockResolvedValue(

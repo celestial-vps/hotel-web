@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Loader2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { authApi } from '../../api/auth.api';
 import { toApiError } from '../../api/axiosClient';
 import { useAuthStore } from '../../store/useAuthStore';
+import { Alert, Button, TextField } from '../../components/ui';
 
 interface LocationState {
   from?: string;
 }
+
+type FormKey = 'hotelSlug' | 'email' | 'password';
 
 export function StaffLoginPage() {
   const setStaff = useAuthStore((s) => s.setStaff);
@@ -17,14 +20,14 @@ export function StaffLoginPage() {
   const location = useLocation();
   const from = (location.state as LocationState | null)?.from ?? '/staff/board';
 
-  const [form, setForm] = useState({ hotelSlug: 'grand-nusantara', email: '', password: '' });
+  const [form, setForm] = useState<Record<FormKey, string>>({ hotelSlug: 'grand-nusantara', email: '', password: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FormKey, string>>>({});
 
   if (auth?.kind === 'staff') return <Navigate to="/staff/board" replace />;
 
-  const update = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const update = (key: FormKey) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,19 +35,13 @@ export function StaffLoginPage() {
     setError(null);
     setFieldErrors({});
     try {
-      const res = await authApi.staffLogin({
-        hotelSlug: form.hotelSlug.trim(),
-        email: form.email.trim(),
-        password: form.password,
-      });
+      const res = await authApi.staffLogin({ hotelSlug: form.hotelSlug.trim(), email: form.email.trim(), password: form.password });
       setStaff(res);
       navigate(from.startsWith('/staff') ? from : '/staff/board', { replace: true });
     } catch (err) {
       const apiErr = toApiError(err);
       setError(apiErr.message);
-      setFieldErrors(
-        Object.fromEntries(apiErr.fieldErrors.map((f) => [f.field.replace(/^body\./, ''), f.message])),
-      );
+      setFieldErrors(Object.fromEntries(apiErr.fieldErrors.map((f) => [f.field.replace(/^body\./, ''), f.message])));
     } finally {
       setSubmitting(false);
     }
@@ -63,48 +60,18 @@ export function StaffLoginPage() {
           </div>
         </div>
 
-        {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+        {error && <Alert className="mb-4">{error}</Alert>}
 
         <div className="space-y-4">
-          <Field id="hotelSlug" label="Hotel" value={form.hotelSlug} onChange={update('hotelSlug')} error={fieldErrors['hotelSlug']} autoComplete="organization" />
-          <Field id="email" label="Email" type="email" value={form.email} onChange={update('email')} error={fieldErrors['email']} autoComplete="username" />
-          <Field id="password" label="Password" type="password" value={form.password} onChange={update('password')} error={fieldErrors['password']} autoComplete="current-password" />
+          <TextField id="hotelSlug" label="Hotel" value={form.hotelSlug} onChange={(e) => update('hotelSlug')(e.target.value)} error={fieldErrors.hotelSlug} autoComplete="organization" required />
+          <TextField id="email" label="Email" type="email" value={form.email} onChange={(e) => update('email')(e.target.value)} error={fieldErrors.email} autoComplete="username" required />
+          <TextField id="password" label="Password" type="password" value={form.password} onChange={(e) => update('password')(e.target.value)} error={fieldErrors.password} autoComplete="current-password" required />
         </div>
 
-        <button type="submit" className="btn-primary mt-6 w-full py-2.5" disabled={submitting}>
-          {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+        <Button type="submit" className="mt-6" size="lg" fullWidth loading={submitting}>
           {submitting ? 'Memproses...' : 'Masuk'}
-        </button>
+        </Button>
       </form>
-    </div>
-  );
-}
-
-interface FieldProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-  type?: string;
-  autoComplete?: string;
-}
-
-function Field({ id, label, value, onChange, error, type = 'text', autoComplete }: FieldProps) {
-  return (
-    <div>
-      <label className="label" htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type={type}
-        className={`input ${error ? 'border-rose-400' : ''}`}
-        value={value}
-        required
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={Boolean(error)}
-      />
-      {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
     </div>
   );
 }

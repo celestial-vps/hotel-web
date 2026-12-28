@@ -1,37 +1,22 @@
-import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { catalogApi } from '../../api/catalog.api';
-import { errorMessage } from '../../api/axiosClient';
-import type { CatalogItem } from '../../types/api.types';
-import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
-import { EmptyState } from '../../components/ui/EmptyState';
+import { useApiQuery } from '../../hooks/useApiQuery';
+import { Button, Card, EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
 
 export function CompendiumPage() {
-  const [items, setItems] = useState<CatalogItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    catalogApi
-      .list('COMPENDIUM')
-      .then((data) => active && setItems(data))
-      .catch((err: unknown) => active && setError(errorMessage(err)))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { data: items, loading, error, reload } = useApiQuery(() => catalogApi.list('COMPENDIUM'), []);
 
   if (loading) return <LoadingSpinner className="py-16" label="Memuat informasi..." />;
-  if (error) return <EmptyState title="Gagal memuat" description={error} />;
-  if (items.length === 0) return <EmptyState icon={BookOpen} title="Belum ada informasi" />;
+  if (error) {
+    return <EmptyState title="Gagal memuat" description={error} action={<Button variant="secondary" onClick={() => void reload()}>Coba lagi</Button>} />;
+  }
+  if (!items || items.length === 0) return <EmptyState icon={BookOpen} title="Belum ada informasi" />;
 
   return (
     <div className="space-y-4 p-4">
-      <h1 className="text-xl font-bold">Compendium</h1>
+      <PageHeader title="Compendium" size="compact" />
       {items.map((item) => (
-        <article key={item.id} className="card overflow-hidden">
+        <Card as="article" padding="none" key={item.id} className="overflow-hidden">
           {item.imageUrl && <img src={item.imageUrl} alt="" className="h-36 w-full object-cover" loading="lazy" />}
           <div className="p-4">
             <h2 className="font-semibold">{item.name}</h2>
@@ -47,7 +32,7 @@ export function CompendiumPage() {
               </dl>
             )}
           </div>
-        </article>
+        </Card>
       ))}
     </div>
   );

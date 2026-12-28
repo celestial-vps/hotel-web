@@ -4,6 +4,7 @@ import { BookOpen, Check, ClipboardList, Copy, Flower2, Sparkles, UtensilsCrosse
 import type { LucideIcon } from 'lucide-react';
 import { useGuestAuth } from '../../store/useAuthStore';
 import { CATEGORY_SLUG, formatDateTime } from '../../lib/format';
+import { Card, IconButton } from '../../components/ui';
 
 interface Tile {
   to: string;
@@ -56,7 +57,7 @@ export function GuestHomePage() {
       </section>
 
       {hotel.wifi.ssid && (
-        <section className="card flex items-center gap-3 p-4">
+        <Card as="section" className="flex items-center gap-3">
           <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700">
             <Wifi className="h-5 w-5" />
           </div>
@@ -65,10 +66,8 @@ export function GuestHomePage() {
             <p className="truncate font-semibold">{hotel.wifi.ssid}</p>
             <p className="truncate font-mono text-sm text-slate-600">{hotel.wifi.password}</p>
           </div>
-          <button type="button" onClick={copyPassword} className="btn-secondary px-3" aria-label="Salin password Wi-Fi">
-            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-          </button>
-        </section>
+          <IconButton variant="secondary" icon={copied ? Check : Copy} label="Salin password Wi-Fi" onClick={() => void copyPassword()} />
+        </Card>
       )}
 
       <section>
@@ -78,7 +77,7 @@ export function GuestHomePage() {
             <Link
               key={tile.to}
               to={tile.to}
-              className="card flex flex-col gap-3 p-4 transition hover:shadow-md active:scale-[0.98] last:col-span-2"
+              className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md active:scale-[0.98] last:col-span-2"
             >
               <div className={`w-fit rounded-xl p-2.5 ${tile.color}`}>
                 <tile.icon className="h-5 w-5" />

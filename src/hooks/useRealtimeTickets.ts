@@ -21,19 +21,32 @@ function upsert(list: Ticket[], ticket: Ticket): Ticket[] {
   return next;
 }
 
+/** Hasil fetch menjadi acuan daftar, tetapi versi lokal yang lebih baru (dari socket) dipertahankan. */
+function mergeFetched(local: Ticket[], fetched: Ticket[]): Ticket[] {
+  const byId = new Map(local.map((t) => [t.id, t]));
+  return fetched.map((t) => {
+    const mine = byId.get(t.id);
+    return mine && new Date(mine.updatedAt) > new Date(t.updatedAt) ? mine : t;
+  });
+}
+
+/** Interval refetch cadangan selama socket terputus. */
+export const OFFLINE_POLL_MS = 30000;
+
 export function useRealtimeTickets({ listenCreated, onCreated }: Options) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const socket = useSocketStore((s) => s.socket);
   const connectionVersion = useSocketStore((s) => s.connectionVersion);
+  const connected = useSocketStore((s) => s.connected);
   const onCreatedRef = useRef(onCreated);
   onCreatedRef.current = onCreated;
 
   const refresh = useCallback(async () => {
     try {
       const data = await requestApi.list({ limit: 200 });
-      setTickets(data);
+      setTickets((local) => mergeFetched(local, data));
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -46,6 +59,13 @@ export function useRealtimeTickets({ listenCreated, onCreated }: Options) {
   useEffect(() => {
     void refresh();
   }, [refresh, connectionVersion]);
+
+  // Cadangan saat real-time putus: data tetap bergerak walau tanpa socket.
+  useEffect(() => {
+    if (connected) return;
+    const id = setInterval(() => void refresh(), OFFLINE_POLL_MS);
+    return () => clearInterval(id);
+  }, [connected, refresh]);
 
   useEffect(() => {
     if (!socket) return;
