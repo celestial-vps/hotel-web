@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BookOpen, Building2, Circle, KanbanSquare, LogOut } from 'lucide-react';
+import { BedDouble, BookOpen, Building2, Circle, KanbanSquare, LogOut } from 'lucide-react';
 import { useAuthStore, useStaffAuth } from '../store/useAuthStore';
 import { useSocketStore } from '../store/useSocketStore';
 import { DEPARTMENT_LABEL } from '../lib/format';
@@ -44,6 +44,9 @@ export function StaffPortalLayout() {
         <nav className="flex flex-1 flex-col gap-1">
           <NavLink to="/staff/board" className={linkClass}>
             <KanbanSquare className="h-4 w-4" /> Live Ticket Board
+          </NavLink>
+          <NavLink to="/staff/rooms" className={linkClass}>
+            <BedDouble className="h-4 w-4" /> Status Kamar
           </NavLink>
           {isAdmin && (
             <NavLink to="/staff/catalog" className={linkClass}>

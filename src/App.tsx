@@ -11,6 +11,7 @@ import { MyRequestsPage } from './features/guest/MyRequestsPage';
 import { StaffLoginPage } from './features/staff/StaffLoginPage';
 import { LiveTicketBoardPage } from './features/staff/LiveTicketBoardPage';
 import { CatalogManagerPage } from './features/staff/CatalogManagerPage';
+import { RoomStatusPage } from './features/staff/RoomStatusPage';
 import { EmptyState } from './components/ui/EmptyState';
 
 export default function App() {
@@ -48,6 +49,7 @@ export default function App() {
         >
           <Route index element={<Navigate to="board" replace />} />
           <Route path="board" element={<LiveTicketBoardPage />} />
+          <Route path="rooms" element={<RoomStatusPage />} />
           <Route
             path="catalog"
             element={

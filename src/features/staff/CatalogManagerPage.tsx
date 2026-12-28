@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { PackageOpen, Plus, Trash2, X } from 'lucide-react';
+import { PackageOpen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { catalogApi } from '../../api/catalog.api';
 import { errorMessage } from '../../api/axiosClient';
 import { CATALOG_CATEGORIES } from '../../types/api.types';
@@ -17,7 +17,8 @@ export function CatalogManagerPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<CategoryFilter>('ALL');
-  const [formOpen, setFormOpen] = useState(false);
+  /** 'new' = form tambah, CatalogItem = form edit, null = tertutup */
+  const [editing, setEditing] = useState<CatalogItem | 'new' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -72,7 +73,7 @@ export function CatalogManagerPage() {
           <h1 className="text-2xl font-bold">Catalog Manager</h1>
           <p className="text-sm text-slate-500">Kelola layanan yang tampil di aplikasi tamu</p>
         </div>
-        <button type="button" className="btn-primary" onClick={() => setFormOpen(true)}>
+        <button type="button" className="btn-primary" onClick={() => setEditing('new')}>
           <Plus className="h-4 w-4" /> Tambah Item
         </button>
       </header>
@@ -140,7 +141,16 @@ export function CatalogManagerPage() {
                       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${item.isAvailable ? 'left-[22px]' : 'left-0.5'}`} />
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => setEditing(item)}
+                      className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                      aria-label={`Edit ${item.name}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       disabled={busyId === item.id}
@@ -158,13 +168,16 @@ export function CatalogManagerPage() {
         </div>
       )}
 
-      {formOpen && (
+      {editing && (
         <CatalogItemForm
+          initial={editing === 'new' ? null : editing}
           defaultCategory={filter === 'ALL' ? 'IN_ROOM_DINING' : filter}
-          onClose={() => setFormOpen(false)}
-          onCreated={(item) => {
-            setItems((list) => [...list, item]);
-            setFormOpen(false);
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setItems((list) =>
+              list.some((i) => i.id === saved.id) ? list.map((i) => (i.id === saved.id ? saved : i)) : [...list, saved],
+            );
+            setEditing(null);
           }}
         />
       )}
@@ -189,20 +202,29 @@ interface VariantDraft {
 const emptyVariant = (): VariantDraft => ({ name: '', type: 'SINGLE', required: false, options: [{ label: '', priceDelta: '0' }] });
 
 interface FormProps {
+  /** Item yang diedit; null untuk item baru. */
+  initial: CatalogItem | null;
   defaultCategory: CatalogCategory;
   onClose: () => void;
-  onCreated: (item: CatalogItem) => void;
+  onSaved: (item: CatalogItem) => void;
 }
 
-function CatalogItemForm({ defaultCategory, onClose, onCreated }: FormProps) {
-  const [category, setCategory] = useState<CatalogCategory>(defaultCategory);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [basePrice, setBasePrice] = useState('0');
-  const [imageUrl, setImageUrl] = useState('');
-  const [isAvailable, setIsAvailable] = useState(true);
-  const [variants, setVariants] = useState<VariantDraft[]>([]);
-  const [attributes, setAttributes] = useState<CustomAttribute[]>([]);
+const toDraft = (v: Variant): VariantDraft => ({
+  name: v.name,
+  type: v.type,
+  required: v.required,
+  options: v.options.map((o) => ({ label: o.label, priceDelta: String(o.priceDelta) })),
+});
+
+function CatalogItemForm({ initial, defaultCategory, onClose, onSaved }: FormProps) {
+  const [category, setCategory] = useState<CatalogCategory>(initial?.category ?? defaultCategory);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [basePrice, setBasePrice] = useState(String(initial?.basePrice ?? 0));
+  const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? '');
+  const [isAvailable, setIsAvailable] = useState(initial?.isAvailable ?? true);
+  const [variants, setVariants] = useState<VariantDraft[]>(() => initial?.variants.map(toDraft) ?? []);
+  const [attributes, setAttributes] = useState<CustomAttribute[]>(() => initial?.customAttributes.map((a) => ({ ...a })) ?? []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -255,7 +277,7 @@ function CatalogItemForm({ defaultCategory, onClose, onCreated }: FormProps) {
     setSubmitting(true);
     setError(null);
     try {
-      onCreated(await catalogApi.create(payload));
+      onSaved(initial ? await catalogApi.update(initial.id, payload) : await catalogApi.create(payload));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -268,7 +290,7 @@ function CatalogItemForm({ defaultCategory, onClose, onCreated }: FormProps) {
       open
       variant="drawer"
       widthClass="max-w-2xl"
-      title="Tambah Item Katalog"
+      title={initial ? `Edit: ${initial.name}` : 'Tambah Item Katalog'}
       onClose={onClose}
       footer={
         <div className="flex items-center justify-end gap-2">

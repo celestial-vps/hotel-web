@@ -20,6 +20,10 @@ export const requestApi = {
   updateStatus: (id: string, status: TicketStatus): Promise<Ticket> =>
     unwrap(axiosClient.patch<ApiResponse<Ticket>>(`/requests/${encodeURIComponent(id)}/status`, { status })),
 
+  /** Khusus tamu, hanya untuk tiket PENDING. */
+  cancel: (id: string): Promise<Ticket> =>
+    unwrap(axiosClient.post<ApiResponse<Ticket>>(`/requests/${encodeURIComponent(id)}/cancel`)),
+
   sendMessage: (id: string, text: string): Promise<Ticket> =>
     unwrap(axiosClient.post<ApiResponse<Ticket>>(`/requests/${encodeURIComponent(id)}/chat`, { text })),
 };

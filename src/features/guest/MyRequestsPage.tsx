@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardList, MessageCircle } from 'lucide-react';
+import { ClipboardList, MessageCircle, XCircle } from 'lucide-react';
 import { useRealtimeTickets } from '../../hooks/useRealtimeTickets';
+import { requestApi } from '../../api/request.api';
+import { errorMessage } from '../../api/axiosClient';
 import { CATEGORY_LABEL, formatDateTime, formatPrice } from '../../lib/format';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
@@ -13,7 +15,22 @@ import type { Ticket } from '../../types/api.types';
 export function MyRequestsPage() {
   const { tickets, loading, error, applyLocal } = useRealtimeTickets({ listenCreated: false });
   const [chatId, setChatId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const chatTicket = tickets.find((t) => t.id === chatId) ?? null;
+
+  const cancel = async (ticket: Ticket) => {
+    if (!window.confirm('Batalkan permintaan ini?')) return;
+    setCancellingId(ticket.id);
+    setActionError(null);
+    try {
+      applyLocal(await requestApi.cancel(ticket.id));
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   if (loading) return <LoadingSpinner className="py-16" label="Memuat permintaan..." />;
   if (error) return <EmptyState title="Gagal memuat" description={error} />;
@@ -31,8 +48,16 @@ export function MyRequestsPage() {
         />
       )}
 
+      {actionError && <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{actionError}</div>}
+
       {tickets.map((ticket) => (
-        <TicketCard key={ticket.id} ticket={ticket} onChat={() => setChatId(ticket.id)} />
+        <TicketCard
+          key={ticket.id}
+          ticket={ticket}
+          cancelling={cancellingId === ticket.id}
+          onChat={() => setChatId(ticket.id)}
+          onCancel={() => void cancel(ticket)}
+        />
       ))}
 
       {chatTicket && (
@@ -51,7 +76,14 @@ export function MyRequestsPage() {
   );
 }
 
-function TicketCard({ ticket, onChat }: { ticket: Ticket; onChat: () => void }) {
+interface TicketCardProps {
+  ticket: Ticket;
+  cancelling: boolean;
+  onChat: () => void;
+  onCancel: () => void;
+}
+
+function TicketCard({ ticket, cancelling, onChat, onCancel }: TicketCardProps) {
   const unreadFromStaff = ticket.messages.length > 0 && ticket.messages[ticket.messages.length - 1]?.senderRole === 'STAFF';
 
   return (
@@ -85,11 +117,18 @@ function TicketCard({ ticket, onChat }: { ticket: Ticket; onChat: () => void }) 
 
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
         <span className="font-semibold">{formatPrice(ticket.totalAmount)}</span>
-        <button type="button" onClick={onChat} className="btn-secondary relative py-1.5">
-          <MessageCircle className="h-4 w-4" /> Chat
-          {ticket.messages.length > 0 && <span className="text-xs text-slate-500">({ticket.messages.length})</span>}
-          {unreadFromStaff && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {ticket.status === 'PENDING' && (
+            <button type="button" onClick={onCancel} disabled={cancelling} className="btn-secondary py-1.5 text-rose-600">
+              <XCircle className="h-4 w-4" /> {cancelling ? 'Membatalkan...' : 'Batalkan'}
+            </button>
+          )}
+          <button type="button" onClick={onChat} className="btn-secondary relative py-1.5">
+            <MessageCircle className="h-4 w-4" /> Chat
+            {ticket.messages.length > 0 && <span className="text-xs text-slate-500">({ticket.messages.length})</span>}
+            {unreadFromStaff && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500" />}
+          </button>
+        </div>
       </div>
     </article>
   );
